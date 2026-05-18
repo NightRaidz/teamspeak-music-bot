@@ -14,6 +14,7 @@ import { createMusicRouter } from "./api/music.js";
 import { createPlayerRouter } from "./api/player.js";
 import { createAuthRouter } from "./api/auth.js";
 import { setupWebSocket } from "./websocket.js";
+import { createWebAuthController } from "./auth.js";
 
 export interface WebServerOptions {
   port: number;
@@ -40,6 +41,8 @@ export function createWebServer(options: WebServerOptions): WebServer {
   const server = http.createServer(app);
   const logger = options.logger.child({ component: "web" });
 
+  const webAuth = createWebAuthController(options.config, options.configPath);
+
   if (options.config.trustProxy) {
     // Honor X-Forwarded-* from a reverse proxy (nginx/Caddy/Cloudflare).
     app.set("trust proxy", true);
@@ -52,6 +55,7 @@ export function createWebServer(options: WebServerOptions): WebServer {
     res.json({ publicUrl: raw ? raw.replace(/\/+$/, "") : null });
   });
 
+  app.use("/api/bot", webAuth.middleware);
   app.use(
     "/api/bot",
     createBotRouter(
@@ -67,13 +71,15 @@ export function createWebServer(options: WebServerOptions): WebServer {
     "/api/music",
     createMusicRouter(options.neteaseProvider, options.qqProvider, options.bilibiliProvider, logger)
   );
+  app.use("/api/player", webAuth.middleware);
   app.use("/api/player", createPlayerRouter(
     options.botManager, logger, options.database,
     options.neteaseProvider, options.qqProvider, options.bilibiliProvider,
   ));
+  app.use("/api/auth", webAuth.middleware);
   app.use(
     "/api/auth",
-    createAuthRouter(options.neteaseProvider, options.qqProvider, options.bilibiliProvider, logger, options.cookieStore)
+    createAuthRouter(options.neteaseProvider, options.qqProvider, options.bilibiliProvider, logger, options.cookieStore, webAuth)
   );
 
   app.get("/api/health", (_req, res) => {

@@ -1,8 +1,15 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import { useAuthStore } from '../stores/auth.js';
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
+    {
+      path: '/login',
+      name: 'login',
+      component: () => import('../views/Login.vue'),
+      meta: { public: true },
+    },
     {
       path: '/',
       name: 'home',
@@ -49,6 +56,7 @@ const router = createRouter({
       path: '/setup',
       name: 'setup',
       component: () => import('../views/Setup.vue'),
+      meta: { setup: true },
     },
     {
       // Per-bot URL: /bot/:id — sets active bot then redirects to home
@@ -57,6 +65,29 @@ const router = createRouter({
       component: () => import('../views/BotRedirect.vue'),
     },
   ],
+});
+
+router.beforeEach(async (to) => {
+  const auth = useAuthStore();
+  if (!auth.initialized) await auth.refreshStatus();
+
+  if (to.meta.public) {
+    if (to.name === 'login' && auth.authenticated) return '/';
+    return true;
+  }
+
+  if (to.meta.setup) {
+    if (auth.setupRequired || auth.authenticated) return true;
+    return { name: 'login', query: { redirect: to.fullPath } };
+  }
+
+  if (!auth.authenticated) {
+    return auth.setupRequired
+      ? { name: 'setup' }
+      : { name: 'login', query: { redirect: to.fullPath } };
+  }
+
+  return true;
 });
 
 export default router;

@@ -28,7 +28,7 @@
           <option value="light">浅色</option>
         </select>
       </div>
-      <button class="btn-primary" @click="currentStep = 1">下一步</button>
+      <button class="btn-primary" @click="saveAdminAndNext">下一步</button>
     </div>
 
     <div v-if="currentStep === 1" class="step-content">
@@ -76,7 +76,9 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import axios from 'axios';
+import { useAuthStore } from '../stores/auth.js';
 
+const auth = useAuthStore();
 const currentStep = ref(0);
 const stepLabels = ['欢迎', 'TS 服务器', '音乐账号', '完成'];
 
@@ -87,6 +89,15 @@ const serverAddress = ref('');
 const serverPort = ref(9987);
 const nickname = ref('MusicBot');
 const defaultChannel = ref('');
+
+async function saveAdminAndNext() {
+  try {
+    await auth.setPassword(adminPassword.value);
+    currentStep.value = 1;
+  } catch (err: any) {
+    alert('Failed to save admin password: ' + (err.response?.data?.error || err.message));
+  }
+}
 
 async function createBotAndNext() {
   try {

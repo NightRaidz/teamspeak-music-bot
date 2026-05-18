@@ -297,6 +297,21 @@ export class TS3Client extends EventEmitter {
     }
   }
 
+  async getClientServerGroups(clientId: string): Promise<number[]> {
+    if (!this.client) return [];
+    try {
+      const rows = await this.client.execCommandWithResponse(`clientinfo clid=${escapeTS3(clientId)}`);
+      const raw = rows[0]?.client_servergroups ?? "";
+      return raw
+        .split(",")
+        .map((group) => Number.parseInt(group, 10))
+        .filter((group) => Number.isFinite(group));
+    } catch (err) {
+      this.logger.warn({ err, clientId }, "Failed to read client server groups");
+      return [];
+    }
+  }
+
   // --- Raw command & file transfer pass-through ---
 
   async execCommand(cmd: string): Promise<void> {

@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { join } from "node:path";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { getDefaultConfig, loadConfig, saveConfig } from "./config.js";
+import { checkAdminPassword, getDefaultConfig, loadConfig, saveConfig, setAdminPassword } from "./config.js";
 
 describe("config", () => {
   const dirs: string[] = [];
@@ -33,6 +33,30 @@ describe("config", () => {
 
     const loaded = loadConfig(path);
     expect(loaded).toEqual(config);
+  });
+
+  it("migrates legacy plain-text adminPassword to adminPasswordHash", () => {
+    const dir = makeTmpDir();
+    const path = join(dir, "config.json");
+    writeFileSync(path, JSON.stringify({ adminPassword: "legacy password" }), "utf-8");
+
+    const loaded = loadConfig(path);
+
+    expect(loaded.adminPassword).toBe("");
+    expect(loaded.adminPasswordHash).toMatch(/^scrypt:/);
+    expect(checkAdminPassword(loaded, "legacy password")).toBe(true);
+    expect(loadConfig(path).adminPassword).toBe("");
+  });
+
+  it("stores new admin passwords as hashes only", () => {
+    const config = getDefaultConfig();
+
+    setAdminPassword(config, "super secret password");
+
+    expect(config.adminPassword).toBe("");
+    expect(config.adminPasswordHash).toMatch(/^scrypt:/);
+    expect(checkAdminPassword(config, "super secret password")).toBe(true);
+    expect(checkAdminPassword(config, "wrong password")).toBe(false);
   });
 
   it("merges partial config with defaults", () => {

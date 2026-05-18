@@ -75,10 +75,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { Icon } from '@iconify/vue';
 import { usePlayerStore } from './stores/player.js';
+import { useAuthStore } from './stores/auth.js';
 import { useWebSocket } from './composables/useWebSocket.js';
 import Navbar from './components/Navbar.vue';
 import Player from './components/Player.vue';
@@ -87,6 +88,7 @@ import Toast from './components/Toast.vue';
 import Queue from './components/Queue.vue';
 
 const playerStore = usePlayerStore();
+const authStore = useAuthStore();
 const theme = computed(() => playerStore.theme);
 const route = useRoute();
 const router = useRouter();
@@ -140,12 +142,25 @@ function cycleMobileMode() {
   playerStore.setMode(nextMode);
 }
 
-onMounted(() => {
-  playerStore.loadTheme();
+function startAuthenticatedServices() {
   connect();
   playerStore.fetchBots();
-  syncTimer = setInterval(() => playerStore.syncElapsed(), 3000);
+  if (!syncTimer) syncTimer = setInterval(() => playerStore.syncElapsed(), 3000);
+}
+
+onMounted(() => {
+  playerStore.loadTheme();
+  if (authStore.authenticated) startAuthenticatedServices();
   mobileRaf = requestAnimationFrame(updateMobileProgress);
+});
+
+watch(() => authStore.authenticated, (authenticated) => {
+  if (authenticated) {
+    startAuthenticatedServices();
+  } else if (syncTimer) {
+    clearInterval(syncTimer);
+    syncTimer = null;
+  }
 });
 
 onUnmounted(() => {

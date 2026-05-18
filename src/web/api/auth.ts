@@ -3,15 +3,25 @@ import type { MusicProvider } from "../../music/provider.js";
 import { YouTubeProvider } from "../../music/youtube.js";
 import type { CookieStore } from "../../music/auth.js";
 import type { Logger } from "../../logger.js";
+import type { WebAuthController } from "../auth.js";
 
 export function createAuthRouter(
   neteaseProvider: MusicProvider,
   qqProvider: MusicProvider,
   bilibiliProvider: MusicProvider,
   logger: Logger,
-  cookieStore?: CookieStore
+  cookieStore?: CookieStore,
+  webAuth?: WebAuthController
 ): Router {
   const router = Router();
+
+  if (webAuth) {
+    router.get("/session/status", webAuth.status);
+    router.post("/session/login", webAuth.login);
+    router.post("/session/logout", webAuth.logout);
+    router.post("/session/password", webAuth.setPassword);
+  }
+
   // YouTube is auth-less; we only use this instance so /auth/status can
   // report whether yt-dlp is actually installed (loggedIn=false otherwise).
   const youtubeProvider: MusicProvider = new YouTubeProvider();

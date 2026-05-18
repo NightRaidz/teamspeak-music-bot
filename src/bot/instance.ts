@@ -232,7 +232,15 @@ export class BotInstance extends EventEmitter {
     if (!parsed) return;
 
     if (isAdminCommand(parsed.name)) {
-      // TODO: Check if invoker is in adminGroups
+      const allowed = await this.isAdminInvoker(msg);
+      if (!allowed) {
+        this.logger.warn(
+          { command: parsed.name, invoker: msg.invokerName, invokerId: msg.invokerId },
+          "Rejected unauthorized admin command"
+        );
+        await this.tsClient.sendTextMessage("Permission denied: this command requires a TeamSpeak admin group.");
+        return;
+      }
     }
 
     this.logger.info(
@@ -255,6 +263,14 @@ export class BotInstance extends EventEmitter {
         this.logger.error({ err: sendErr }, "Failed to send error message to chat");
       }
     }
+  }
+
+  private async isAdminInvoker(msg: TS3TextMessage): Promise<boolean> {
+    const adminGroups = this.config.adminGroups ?? [];
+    if (adminGroups.length === 0) return true;
+
+    const invokerGroups = await this.tsClient.getClientServerGroups(msg.invokerId);
+    return invokerGroups.some((group) => adminGroups.includes(group));
   }
 
   async executeCommand(
